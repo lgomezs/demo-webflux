@@ -13,6 +13,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.util.retry.Retry;
+
+import java.sql.SQLTimeoutException;
+import java.time.Duration;
 
 @Slf4j
 @Service
@@ -58,8 +62,11 @@ public class CustomerServiceImpl implements CustomerService {
 		customerEntity.setFirstName(customer.firstName());
 		customerEntity.setLastName(customer.lastName());
 
-		return this.customerRepository.save(customerEntity).map(e -> CustomerRecord.builder().id(e.getId())
-				.firstName(e.getFirstName()).lastName(e.getLastName()).email(e.getEmail()).build());
+		return this.customerRepository.save(customerEntity)
+				.retryWhen(
+						Retry.backoff(3, Duration.ofSeconds(1)).filter(error -> error instanceof SQLTimeoutException))
+				.map(e -> CustomerRecord.builder().id(e.getId()).firstName(e.getFirstName()).lastName(e.getLastName())
+						.email(e.getEmail()).build());
 	}
 
 	@Override
