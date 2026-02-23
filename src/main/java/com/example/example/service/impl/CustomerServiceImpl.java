@@ -29,7 +29,8 @@ public class CustomerServiceImpl implements CustomerService {
 
 	@Override
 	public Flux<CustomerRecord> findAll() {
-		return this.customerRepository.findAll().doOnError(e -> log.error("Error fetching customers", e)).retry(3)
+		return Flux.defer(() -> this.customerRepository.findAll())
+				.doOnError(e -> log.error("Error fetching customers", e)).retry(2)
 				.onErrorResume(e -> Mono.error(new RuntimeException("Failed to fetch customers after retries", e)))
 				.map(e -> CustomerRecord.builder().id(e.getId()).firstName(e.getFirstName()).lastName(e.getLastName())
 						.email(e.getEmail()).build());
@@ -37,7 +38,7 @@ public class CustomerServiceImpl implements CustomerService {
 
 	@Override
 	public Mono<CustomerRecord> findById(Long id) {
-		return this.customerRepository.findById(id)
+		return this.customerRepository.findById(id).retry(2)
 				.switchIfEmpty(Mono
 						.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Customer not found with id: " + id)))
 				.zipWhen(e -> this.orderRepository.findByCustomerId(e.getId()).collectList()).map(tuple -> {
@@ -51,7 +52,7 @@ public class CustomerServiceImpl implements CustomerService {
 
 					return CustomerRecord.builder().id(customer.getId()).firstName(customer.getFirstName())
 							.lastName(customer.getLastName()).email(customer.getEmail()).orders(orderRecords).build();
-				}).doOnError(e -> log.error("Error fetching customer with id: " + id, e)).retry(3)
+				}).doOnError(e -> log.error("Error fetching customer with id: " + id, e))
 				.onErrorResume(e -> Mono.error(new RuntimeException("Failed to fetch customer after retries", e)));
 	}
 
@@ -64,7 +65,7 @@ public class CustomerServiceImpl implements CustomerService {
 
 		return this.customerRepository.save(customerEntity)
 				.retryWhen(
-						Retry.backoff(3, Duration.ofSeconds(1)).filter(error -> error instanceof SQLTimeoutException))
+						Retry.backoff(2, Duration.ofSeconds(1)).filter(error -> error instanceof SQLTimeoutException))
 				.map(e -> CustomerRecord.builder().id(e.getId()).firstName(e.getFirstName()).lastName(e.getLastName())
 						.email(e.getEmail()).build());
 	}
@@ -72,7 +73,7 @@ public class CustomerServiceImpl implements CustomerService {
 	@Override
 	public Mono<Void> deleteById(Long id) {
 		return this.customerRepository.deleteById(id)
-				.doOnError(e -> log.error("Error deleting customer with id: " + id, e)).retry(3)
+				.doOnError(e -> log.error("Error deleting customer with id: " + id, e)).retry(2)
 				.onErrorResume(e -> Mono.error(new RuntimeException("Failed to delete customer after retries", e)));
 	}
 }

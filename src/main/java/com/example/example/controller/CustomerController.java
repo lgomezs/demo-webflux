@@ -4,10 +4,7 @@ import com.example.example.dto.CustomerRecord;
 import com.example.example.service.CustomerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -27,5 +24,10 @@ public class CustomerController {
 	@GetMapping("/{id}")
 	public Mono<CustomerRecord> getCustomerById(@PathVariable final Long id) {
 		return this.customerService.findById(id);
+	}
+
+	@PostMapping
+	public Mono<CustomerRecord> createCustomer(@RequestBody final CustomerRecord customer) {
+		return this.customerService.save(customer);
 	}
 }
